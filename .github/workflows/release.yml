@@ -31,6 +31,7 @@ jobs:
   linux:
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         target: [x86_64, aarch64]
         libc: [manylinux, musllinux]
@@ -56,7 +57,8 @@ jobs:
         if: matrix.target == 'x86_64' && matrix.libc == 'manylinux'
         run: |
           uv venv .venv && source .venv/bin/activate
-          uv pip install ripmd --no-index --find-links dist pytest
+          uv pip install pytest
+          uv pip install ripmd --no-index --find-links dist
           pytest
       - name: Test wheel (Alpine)
         if: matrix.target == 'x86_64' && matrix.libc == 'musllinux'
@@ -70,6 +72,7 @@ jobs:
   macos:
     runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - runner: macos-15-intel
@@ -94,7 +97,8 @@ jobs:
       - name: Test wheel
         run: |
           uv venv .venv && source .venv/bin/activate
-          uv pip install ripmd --no-index --find-links dist pytest
+          uv pip install pytest
+          uv pip install ripmd --no-index --find-links dist
           pytest
 
   windows:
@@ -119,7 +123,8 @@ jobs:
         shell: bash
         run: |
           uv venv .venv && source .venv/Scripts/activate
-          uv pip install ripmd --no-index --find-links dist pytest
+          uv pip install pytest
+          uv pip install ripmd --no-index --find-links dist
           pytest
 
   sdist:
