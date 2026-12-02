@@ -5,14 +5,30 @@ build-backend = "maturin"
 [project]
 name = "ripmd"
 version = "0.1.0"
-description = "Fast document-to-Markdown conversion for Python, powered by markitdown-rs"
+description = "Fast document-to-Markdown conversion (PDF, DOCX, PPTX, XLSX, HTML, ...) powered by Rust"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE", "LICENSE-markitdown-rs"]
+authors = [{ name = "darhnoel" }]
 requires-python = ">=3.9"
+keywords = ["markdown", "pdf", "docx", "pptx", "xlsx", "document-conversion", "llm", "rag"]
 classifiers = [
-    "Programming Language :: Rust",
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Rust",
+    "Topic :: Text Processing :: Markup :: Markdown",
+    "Topic :: Office/Business",
+    "Typing :: Typed",
 ]
+
+[project.urls]
+# The ripmd repo is private; link the public conversion engine instead.
+"Engine (markitdown-rs fork)" = "https://github.com/darhnoel/markitdown-rs/tree/python-hardening"
+"Upstream markitdown-rs" = "https://github.com/uhobnil/markitdown-rs"
 
 [dependency-groups]
 dev = ["maturin>=1.7,<2", "pytest>=8"]

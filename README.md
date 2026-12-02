@@ -1,78 +1,80 @@
 # ripmd
 
-Fast document-to-Markdown for Python, built on [markitdown-rs](https://github.com/uhobnil/markitdown-rs): convert PDF, DOCX, PPTX, XLSX, CSV, HTML, RSS/Atom, images and ZIP archives to Markdown, in Rust.
-
-## Install (local)
+Fast document-to-Markdown conversion for Python, written in Rust.
 
 ```sh
-uv venv && uv pip install maturin
-uv run --no-project maturin develop --release   # build into .venv
-# or build a wheel:
-uv run --no-project maturin build --release      # -> target/wheels/*.whl
-```
-
-## Usage
-
-```python
-from ripmd import MarkItDown, convert
-
-md = MarkItDown()
-
-r = md.convert("report.pdf")            # str or pathlib.Path
-print(r.text_content)                    # also r.markdown, str(r)
-print(r.title)                           # Optional[str]
-
-md.convert(open("deck.pptx", "rb"))      # binary file object
-md.convert(pdf_bytes)                    # bytes: type is sniffed from content
-md.convert_bytes(csv_bytes, file_extension="csv")  # hint for text formats
-
-# Parallel batch in a Rust thread pool
-results = md.convert_many(paths)
-results = md.convert_many(paths, raise_on_error=False)  # errors returned in place
-
-convert("notes.docx")                    # one-liner, returns str
-```
-
-All conversions release the GIL, so `ThreadPoolExecutor` scales across cores too.
-
-### Errors
-
-- `MarkItDownError`: conversion failed (I/O, corrupt file, or a crash inside a converter).
-- `UnsupportedFormatError` (subclass): no converter handled the input.
-
-### Image captions with an LLM
-
-Off by default, since it roughly doubles the dependency tree. Build with the `llm` feature:
-
-```sh
-uv run --no-project maturin develop --release --features llm
+pip install ripmd
 ```
 
 ```python
 import ripmd
-assert ripmd.HAS_LLM
-md = MarkItDown(llm_client="openai", llm_model="gpt-4o")  # or "gemini", "deepseek"
+
+print(ripmd.convert("report.pdf"))
 ```
 
-Without the feature, passing `llm_client` raises `ValueError`.
+Supports **PDF, DOCX, PPTX, XLSX, CSV, HTML, RSS/Atom, JPEG (EXIF) and ZIP archives** (each file inside is converted). Prebuilt wheels for Linux (glibc and musl, x86-64 and ARM64), macOS (Intel and Apple Silicon) and Windows x64, Python 3.9+. No Python dependencies.
 
-API keys come from the environment variables upstream's `rig-core` reads (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`).
+## Why
 
-## Notes
+ripmd is built on [markitdown-rs](https://github.com/uhobnil/markitdown-rs), a Rust port of Microsoft's [markitdown](https://github.com/microsoft/markitdown). On the project's sample files it converts PDFs about 60× faster and Office files 45–95× faster than Microsoft's Python implementation. It releases the GIL, so batches run in parallel.
 
-- Built on a hardened fork, [darhnoel/markitdown-rs@python-hardening](https://github.com/darhnoel/markitdown-rs/tree/python-hardening), of [uhobnil/markitdown-rs](https://github.com/uhobnil/markitdown-rs) 0.1.11. Compared with upstream, the fork:
-  - fixes a zip-slip bug: converting a crafted `.zip` by path could overwrite and delete any writable file;
-  - stops zip entries being typed by reading attacker-named files from disk, and caps decompressed entry size;
-  - fixes a hang (100% CPU forever) on truncated PPTX slide XML, and keeps `&amp;` etc. in slide text;
-  - upgrades `pdf-extract`, `calamine`, `zip`, `quick-xml`, `feed-rs` and `docx-rust` to versions with RustSec fixes (the PDF extractor also stops truncating text);
-  - removes debug `println!` output and makes LLM captions and the CLI optional Cargo features.
-- `Cargo.lock` pins the fork to an exact commit and holds `html2md` at 0.2.15, because 0.2.17 percent-decodes link URLs. Keep the lockfile.
-- CSV output is comma-joined rows (upstream behavior), not a Markdown table like Microsoft markitdown.
-- LLM image captions only work when converting by path (upstream passes no image data for bytes input).
-- LTO is off: with it on, Apple ld 27106 produces a module that macOS refuses to load.
+## Usage
 
-## Tests
+```python
+from ripmd import MarkItDown
+
+md = MarkItDown()
+
+r = md.convert("report.pdf")             # str or pathlib.Path
+r.text_content                            # the Markdown (also r.markdown, str(r))
+r.title                                   # str | None
+
+md.convert(open("deck.pptx", "rb"))       # binary file object
+md.convert(pdf_bytes)                     # bytes: type detected from content
+md.convert_bytes(csv_bytes, file_extension="csv")  # text formats need a hint
+
+# Convert many files in parallel (Rust thread pool)
+results = md.convert_many(paths)
+results = md.convert_many(paths, raise_on_error=False)  # failures returned in place
+```
+
+Python threads also scale across cores, because conversions release the GIL.
+
+### Errors
+
+- `ripmd.MarkItDownError`: the conversion failed (I/O error, corrupt file, or a crash inside a converter, which is turned into this exception).
+- `ripmd.UnsupportedFormatError` (subclass): no converter could handle the input.
+
+## Differences from Microsoft markitdown
+
+- CSV is emitted as comma-separated rows, not a Markdown table.
+- Paragraphs inside one PowerPoint text box are joined without line breaks.
+- No audio transcription, no URL fetching, and no LLM image captions in the published wheels (`ripmd.HAS_LLM` is `False`).
+
+## Safety
+
+ripmd is meant to handle documents from untrusted sources. Its conversion engine, [darhnoel/markitdown-rs](https://github.com/darhnoel/markitdown-rs/tree/python-hardening), is a hardened fork of markitdown-rs 0.1.11 that:
+
+- converts ZIP entries in memory (upstream wrote them to disk under their archive names, so a crafted `../` entry could overwrite and delete files), never reads the filesystem based on entry names, and caps decompressed entry size;
+- fixes an infinite loop on truncated PowerPoint files;
+- upgrades parsers with known RustSec advisories (`pdf-extract`/`lopdf`, `calamine`, `zip`, `quick-xml`, `feed-rs`).
+
+Parsers for complex formats can still have unknown bugs. For hostile input, run conversions in a subprocess with a timeout and memory limit.
+
+## License
+
+MIT. Includes [markitdown-rs](https://github.com/uhobnil/markitdown-rs) by uhobnil (MIT); see `LICENSE-markitdown-rs`.
+
+## Development
 
 ```sh
+uv venv && uv pip install maturin pytest
+uv run --no-project maturin develop --release
 uv run --no-project pytest
 ```
+
+- Image captions: build with `--features llm`, then use `MarkItDown(llm_client="openai" | "gemini" | "deepseek", llm_model=...)`. API keys are read from `OPENAI_API_KEY`, `GEMINI_API_KEY` or `DEEPSEEK_API_KEY`. Captions only work when converting by path.
+- `Cargo.lock` pins the fork to an exact commit and holds `html2md` at 0.2.15, because 0.2.17 percent-decodes link URLs. Keep the lockfile.
+- LTO is off: with it on, Apple ld 27106 produces a module that macOS refuses to load.
+- Never upload a locally built wheel: it embeds local build paths (your home directory) in the binary and SBOM. Release only through CI.
+- Releases: push a `vX.Y.Z` tag. `.github/workflows/release.yml` builds the wheels and publishes them through PyPI trusted publishing. Run the workflow manually to publish to TestPyPI first.

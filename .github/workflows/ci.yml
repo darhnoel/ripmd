@@ -1,0 +1,48 @@
+# Fast checks on every push / PR (Linux only, to save Actions minutes).
+# The full platform matrix runs in release.yml.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v7
+      - uses: Swatinem/rust-cache@v2
+      - name: Build and test
+        run: |
+          uv venv .venv && source .venv/bin/activate
+          uv pip install maturin pytest
+          maturin develop --release
+          pytest
+      - name: Check the llm feature builds
+        run: PYO3_PYTHON=$PWD/.venv/bin/python cargo check --features llm
+
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: cargo audit
+        # Ignored (reviewed 2026-12-02):
+        # - zip 4.x via docx-rust: advisories cover extract(), ZipStreamReader and AES,
+        #   none of which docx-rust uses (ZipArchive::by_name, deflate only).
+        # - h2 0.3: only present in --features llm builds.
+        run: |
+          cargo install cargo-audit --locked --quiet
+          cargo audit \
+            --ignore RUSTSEC-2026-0367 --ignore RUSTSEC-2026-0368 \
+            --ignore RUSTSEC-2026-0369 --ignore RUSTSEC-2026-0429 \
+            --ignore RUSTSEC-2026-0545 --ignore RUSTSEC-2026-0548 \
+            --ignore RUSTSEC-2026-0258

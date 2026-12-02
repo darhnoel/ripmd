@@ -1,0 +1,144 @@
+# Build wheels for all platforms and publish to (Test)PyPI.
+#
+#   - Push a tag like v0.1.0      -> build, test, publish to PyPI
+#   - Run manually (Actions tab)  -> build, test, publish to TestPyPI (default) or PyPI
+#
+# Publishing uses PyPI trusted publishing (no API token). One-time setup on
+# pypi.org and test.pypi.org: add a "pending publisher" for project `ripmd`,
+# owner `darhnoel`, repository `ripmd`, workflow `release.yml`, environment
+# left blank.
+#
+# Wheels only: the repo is private, and an sdist would publish the full source.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Where to publish"
+        type: choice
+        options: [testpypi, pypi]
+        default: testpypi
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        target: [x86_64, aarch64]
+        libc: [manylinux, musllinux]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          args: --release --out dist
+          manylinux: ${{ matrix.libc == 'musllinux' && 'musllinux_1_2' || 'auto' }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wheels-${{ matrix.libc }}-${{ matrix.target }}
+          path: dist
+      # Native test for glibc x86_64; other targets are cross-compiled and not run.
+      - uses: astral-sh/setup-uv@v7
+        if: matrix.target == 'x86_64' && matrix.libc == 'manylinux'
+      - name: Test wheel
+        if: matrix.target == 'x86_64' && matrix.libc == 'manylinux'
+        run: |
+          uv venv .venv && source .venv/bin/activate
+          uv pip install ripmd --no-index --find-links dist pytest
+          pytest
+      - name: Test wheel (Alpine)
+        if: matrix.target == 'x86_64' && matrix.libc == 'musllinux'
+        run: |
+          docker run --rm -v ${{ github.workspace }}:/io -w /io alpine:latest sh -c '
+            apk add -q py3-pip py3-virtualenv
+            python3 -m virtualenv -q .venv && . .venv/bin/activate
+            pip install -q ripmd --no-index --find-links dist && pip install -q pytest
+            pytest'
+
+  macos:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - runner: macos-15-intel
+            target: x86_64
+          - runner: macos-latest
+            target: aarch64
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          args: --release --out dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wheels-macos-${{ matrix.target }}
+          path: dist
+      - uses: astral-sh/setup-uv@v7
+      - name: Test wheel
+        run: |
+          uv venv .venv && source .venv/bin/activate
+          uv pip install ripmd --no-index --find-links dist pytest
+          pytest
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          architecture: x64
+      - name: Build wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          target: x64
+          args: --release --out dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wheels-windows-x64
+          path: dist
+      - uses: astral-sh/setup-uv@v7
+      - name: Test wheel
+        shell: bash
+        run: |
+          uv venv .venv && source .venv/Scripts/activate
+          uv pip install ripmd --no-index --find-links dist pytest
+          pytest
+
+  publish:
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-latest
+    # No GitHub deployment environment: those need a paid plan on private repos.
+    # Leave "Environment" blank in the PyPI trusted publisher settings.
+    permissions:
+      id-token: write # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: wheels-*
+          merge-multiple: true
+          path: dist
+      - run: ls -l dist
+      - uses: astral-sh/setup-uv@v7
+      - name: Publish to TestPyPI
+        if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
+        run: uv publish --trusted-publishing always --publish-url https://test.pypi.org/legacy/ dist/*
+      - name: Publish to PyPI
+        if: github.event_name == 'push' || inputs.target == 'pypi'
+        run: uv publish --trusted-publishing always dist/*
