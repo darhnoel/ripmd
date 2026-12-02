@@ -8,7 +8,8 @@
 # owner `darhnoel`, repository `ripmd`, workflow `release.yml`, environment
 # left blank.
 #
-# Wheels only: the repo is private, and an sdist would publish the full source.
+# Also publishes an sdist, so platforms without a wheel can build from source
+# (needs a Rust toolchain).
 
 name: Release
 
@@ -121,11 +122,25 @@ jobs:
           uv pip install ripmd --no-index --find-links dist pytest
           pytest
 
+  sdist:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build sdist
+        uses: PyO3/maturin-action@v1
+        with:
+          command: sdist
+          args: --out dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wheels-sdist
+          path: dist
+
   publish:
-    needs: [linux, macos, windows]
+    needs: [linux, macos, windows, sdist]
     runs-on: ubuntu-latest
-    # No GitHub deployment environment: those need a paid plan on private repos.
-    # Leave "Environment" blank in the PyPI trusted publisher settings.
+    # No GitHub deployment environment, so leave "Environment" blank in the
+    # PyPI trusted publisher settings.
     permissions:
       id-token: write # trusted publishing
     steps:

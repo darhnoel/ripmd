@@ -17,8 +17,8 @@ llm = ["markitdown/llm"]
 
 [dependencies]
 # Hardened fork of uhobnil/markitdown-rs: zip-slip and parser-hang fixes, patched
-# dependencies, optional LLM/CLI features. See the branch history for details.
-markitdown = { git = "https://github.com/darhnoel/markitdown-rs", branch = "python-hardening", default-features = false }
+# dependencies, optional LLM/CLI features. See PR darhnoel/markitdown-rs#1.
+markitdown = { git = "https://github.com/darhnoel/markitdown-rs", branch = "master", default-features = false }
 pyo3 = { version = "0.29", features = ["extension-module", "abi3-py39"] }
 rayon = "1.10"
 

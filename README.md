@@ -12,7 +12,7 @@ import ripmd
 print(ripmd.convert("report.pdf"))
 ```
 
-Supports **PDF, DOCX, PPTX, XLSX, CSV, HTML, RSS/Atom, JPEG (EXIF) and ZIP archives** (each file inside is converted). Prebuilt wheels for Linux (glibc and musl, x86-64 and ARM64), macOS (Intel and Apple Silicon) and Windows x64, Python 3.9+. No Python dependencies.
+Supports **PDF, DOCX, PPTX, XLSX, CSV, HTML, RSS/Atom, JPEG (EXIF) and ZIP archives** (each file inside is converted). Prebuilt wheels for Linux (glibc and musl, x86-64 and ARM64), macOS (Intel and Apple Silicon) and Windows x64, Python 3.9+. Other platforms build from the source package (needs a Rust toolchain). No Python dependencies.
 
 ## Why
 
@@ -53,7 +53,7 @@ Python threads also scale across cores, because conversions release the GIL.
 
 ## Safety
 
-ripmd is meant to handle documents from untrusted sources. Its conversion engine, [darhnoel/markitdown-rs](https://github.com/darhnoel/markitdown-rs/tree/python-hardening), is a hardened fork of markitdown-rs 0.1.11 that:
+ripmd is meant to handle documents from untrusted sources. Its conversion engine, [darhnoel/markitdown-rs](https://github.com/darhnoel/markitdown-rs), is a hardened fork of markitdown-rs 0.1.11 that:
 
 - converts ZIP entries in memory (upstream wrote them to disk under their archive names, so a crafted `../` entry could overwrite and delete files), never reads the filesystem based on entry names, and caps decompressed entry size;
 - fixes an infinite loop on truncated PowerPoint files;

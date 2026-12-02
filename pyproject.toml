@@ -26,8 +26,9 @@ classifiers = [
 ]
 
 [project.urls]
-# The ripmd repo is private; link the public conversion engine instead.
-"Engine (markitdown-rs fork)" = "https://github.com/darhnoel/markitdown-rs/tree/python-hardening"
+Source = "https://github.com/darhnoel/ripmd"
+Issues = "https://github.com/darhnoel/ripmd/issues"
+"Engine (markitdown-rs fork)" = "https://github.com/darhnoel/markitdown-rs"
 "Upstream markitdown-rs" = "https://github.com/uhobnil/markitdown-rs"
 
 [dependency-groups]
